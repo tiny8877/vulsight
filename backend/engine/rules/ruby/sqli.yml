@@ -1,0 +1,56 @@
+rules:
+  - id: vulsight-ruby-sqli
+    pattern-either:
+      - pattern: |
+          $MODEL.where("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.where("..." + $...USER_INPUT + "...")
+      - pattern: |
+          $MODEL.where("... #{params[$KEY]} ...")
+      - pattern: |
+          $MODEL.where("..." + params[$KEY] + "...")
+      - pattern: |
+          $MODEL.find_by_sql("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.find_by_sql("..." + $...USER_INPUT + "...")
+      - pattern: |
+          $MODEL.order("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.order("..." + params[$KEY] + "...")
+      - pattern: |
+          $MODEL.group("... #{params[$KEY]} ...")
+      - pattern: |
+          $MODEL.select("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.joins("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.having("... #{$...USER_INPUT} ...")
+      - pattern: |
+          $MODEL.pluck(Arel.sql("... #{$...USER_INPUT} ..."))
+      - pattern: |
+          ActiveRecord::Base.connection.execute("... #{$...USER_INPUT} ...")
+      - pattern: |
+          ActiveRecord::Base.connection.execute("..." + $...USER_INPUT + "...")
+    message: |
+      SQL Injection vulnerability detected in ActiveRecord query. User-controlled input
+      is interpolated or concatenated into a SQL fragment passed to ActiveRecord methods
+      such as where(), find_by_sql(), order(), group(), select(), joins(), having(), or
+      a raw connection.execute() call. An attacker can manipulate the query to access
+      unauthorized data, modify records, or compromise the database.
+    metadata:
+      vulnerability_type: SQL Injection
+      cwe:
+        - CWE-89
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: HIGH
+      remediation: |
+        Use parameterized queries with ActiveRecord:
+        User.where("name = ?", params[:name]) or User.where(name: params[:name]).
+        For ordering: User.order(Arel.sql(sanitize_sql(...))).
+        Use Arel for complex queries. Never interpolate user input into SQL strings.
+        Use ActiveRecord::Sanitization methods when raw SQL is unavoidable.
+    severity: ERROR
+    languages:
+      - ruby

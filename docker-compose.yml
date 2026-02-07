@@ -1,0 +1,20 @@
+version: "3.9"
+
+services:
+  vulsight:
+    build: .
+    container_name: vulsight
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - vulsight-db:/app/data
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - AI_MODEL=${AI_MODEL:-claude-sonnet-4-20250514}
+      - AI_MAX_CONCURRENT=${AI_MAX_CONCURRENT:-3}
+      - SEMGREP_TIMEOUT=${SEMGREP_TIMEOUT:-120}
+    restart: unless-stopped
+
+volumes:
+  vulsight-db:

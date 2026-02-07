@@ -1,0 +1,55 @@
+rules:
+  - id: vulsight-ruby-command-injection
+    pattern-either:
+      - pattern: |
+          system("..." + $...USER_INPUT + "...")
+      - pattern: |
+          system("... #{$...USER_INPUT} ...")
+      - pattern: |
+          exec("..." + $...USER_INPUT + "...")
+      - pattern: |
+          exec("... #{$...USER_INPUT} ...")
+      - pattern: |
+          `... #{$...USER_INPUT} ...`
+      - pattern: |
+          %x(... #{$...USER_INPUT} ...)
+      - pattern: |
+          IO.popen("... #{$...USER_INPUT} ...")
+      - pattern: |
+          IO.popen("..." + $...USER_INPUT + "...")
+      - pattern: |
+          Open3.capture2("... #{$...USER_INPUT} ...")
+      - pattern: |
+          Open3.capture3("... #{$...USER_INPUT} ...")
+      - pattern: |
+          Open3.popen3("... #{$...USER_INPUT} ...")
+      - pattern: |
+          system("... #{params[$KEY]} ...")
+      - pattern: |
+          exec("... #{params[$KEY]} ...")
+      - pattern: |
+          `... #{params[$KEY]} ...`
+      - pattern: |
+          Kernel.system("... #{$...USER_INPUT} ...")
+    message: |
+      Command Injection vulnerability detected. User-controlled input is interpolated
+      or concatenated into a shell command executed via system(), exec(), backticks,
+      %x(), IO.popen(), or Open3 methods. An attacker can inject shell metacharacters
+      to execute arbitrary operating system commands on the server, leading to full
+      system compromise including data exfiltration and lateral movement.
+    metadata:
+      vulnerability_type: Command Injection
+      cwe:
+        - CWE-78
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: CRITICAL
+      remediation: |
+        Use the multi-argument form of system() which avoids shell interpretation:
+        system("cmd", "arg1", "arg2"). Use Shellwords.escape() to sanitize input if
+        a single-string command is necessary. Validate user input against an allowlist
+        of permitted values. Prefer Ruby standard library methods over shell commands.
+    severity: ERROR
+    languages:
+      - ruby

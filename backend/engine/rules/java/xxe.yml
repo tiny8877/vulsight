@@ -1,0 +1,78 @@
+rules:
+  - id: vulsight-java-xxe
+    pattern-either:
+      - patterns:
+          - pattern: |
+              DocumentBuilderFactory $DBF = DocumentBuilderFactory.newInstance();
+              ...
+              $DBF.newDocumentBuilder().parse($...INPUT);
+          - pattern-not: |
+              DocumentBuilderFactory $DBF = DocumentBuilderFactory.newInstance();
+              ...
+              $DBF.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+              ...
+              $DBF.newDocumentBuilder().parse($...INPUT);
+      - patterns:
+          - pattern: |
+              SAXParserFactory $SPF = SAXParserFactory.newInstance();
+              ...
+              $SPF.newSAXParser().parse($...INPUT, $...HANDLER);
+          - pattern-not: |
+              SAXParserFactory $SPF = SAXParserFactory.newInstance();
+              ...
+              $SPF.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+              ...
+              $SPF.newSAXParser().parse($...INPUT, $...HANDLER);
+      - patterns:
+          - pattern: |
+              XMLInputFactory $XIF = XMLInputFactory.newInstance();
+              ...
+              $XIF.createXMLStreamReader($...INPUT);
+          - pattern-not: |
+              XMLInputFactory $XIF = XMLInputFactory.newInstance();
+              ...
+              $XIF.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+              ...
+              $XIF.createXMLStreamReader($...INPUT);
+      - patterns:
+          - pattern: |
+              TransformerFactory $TF = TransformerFactory.newInstance();
+              ...
+              $TF.newTransformer($...INPUT);
+          - pattern-not: |
+              TransformerFactory $TF = TransformerFactory.newInstance();
+              ...
+              $TF.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+              ...
+              $TF.newTransformer($...INPUT);
+      - pattern: |
+              Unmarshaller $U = $...CTX.createUnmarshaller();
+              ...
+              $U.unmarshal($...INPUT);
+    message: |
+      XML External Entity (XXE) Injection vulnerability detected. An XML parser
+      (DocumentBuilderFactory, SAXParserFactory, XMLInputFactory, TransformerFactory,
+      JAXB Unmarshaller) is used without disabling external entity processing or DTD
+      support. An attacker can supply crafted XML containing external entity references
+      to read local files (e.g., /etc/passwd), perform SSRF attacks against internal
+      services, cause denial of service via billion laughs attack, or exfiltrate data
+      via out-of-band channels.
+    metadata:
+      vulnerability_type: XML External Entity (XXE) Injection
+      cwe:
+        - CWE-611
+      owasp:
+        - A05:2021 - Security Misconfiguration
+      confidence: MEDIUM
+      impact: HIGH
+      remediation: |
+        Disable external entities and DTDs on all XML parsers:
+        DocumentBuilderFactory: dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        SAXParserFactory: spf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        XMLInputFactory: xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+          xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        TransformerFactory: tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+          tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+    severity: ERROR
+    languages:
+      - java

@@ -1,0 +1,443 @@
+{% extends "base.html" %}
+{% block title %}VulSight — New Scan{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-900">New Scan</h1>
+    <p class="mt-1 text-gray-500">Submit source code for vulnerability analysis</p>
+</div>
+
+<div class="bg-white shadow rounded-lg p-6" x-data="scanForm()">
+    <form @submit.prevent="submitScan()">
+        <!-- Project Selection -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Project</label>
+            <select x-model="projectId" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500" required>
+                <option value="">Select a project...</option>
+                {% for project in projects %}
+                <option value="{{ project.id }}">{{ project.name }}</option>
+                {% endfor %}
+            </select>
+            <p class="mt-1 text-xs text-gray-500">Or <a href="/projects" class="text-blue-600 hover:underline">create a new project</a></p>
+        </div>
+
+        <!-- Input Type Tabs -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Input Method</label>
+            <div class="flex space-x-1 bg-gray-100 rounded-lg p-1">
+                <button type="button" @click="inputType='paste'"
+                    :class="inputType==='paste' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Paste Code
+                </button>
+                <button type="button" @click="inputType='upload'"
+                    :class="inputType==='upload' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Upload File
+                </button>
+                <button type="button" @click="inputType='folder'"
+                    :class="inputType==='folder' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Upload Folder
+                </button>
+                <button type="button" @click="inputType='zip'"
+                    :class="inputType==='zip' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Upload ZIP
+                </button>
+                <button type="button" @click="inputType='local_path'"
+                    :class="inputType==='local_path' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Local Path
+                </button>
+                <button type="button" @click="inputType='git_url'"
+                    :class="inputType==='git_url' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'"
+                    class="flex-1 py-2 px-3 text-sm font-medium rounded-md transition">
+                    Git URL
+                </button>
+            </div>
+        </div>
+
+        <!-- Paste Code -->
+        <div x-show="inputType==='paste'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Source Code</label>
+            <textarea x-model="codeContent" rows="15"
+                class="w-full border border-gray-300 rounded-md px-3 py-2 font-mono text-sm focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Paste your source code here..."></textarea>
+        </div>
+
+        <!-- Upload Single File -->
+        <div x-show="inputType==='upload'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Upload Single File</label>
+            <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center"
+                @dragover.prevent="dragOver=true" @dragleave="dragOver=false"
+                @drop.prevent="dragOver=false; handleFileDrop($event)"
+                :class="dragOver ? 'border-blue-500 bg-blue-50' : ''">
+                <input type="file" @change="handleFile($event)" class="hidden" x-ref="fileInput"
+                    accept=".php,.js,.jsx,.ts,.tsx,.py,.rb,.java,.c,.cpp,.h">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+                <button type="button" @click="$refs.fileInput.click()"
+                    class="mt-3 bg-gray-100 text-gray-700 px-4 py-2 rounded-md text-sm hover:bg-gray-200">
+                    Choose File
+                </button>
+                <p class="mt-2 text-sm text-gray-500" x-text="fileName || 'Drag & drop or click to select (max 10MB)'"></p>
+            </div>
+        </div>
+
+        <!-- Upload Folder -->
+        <div x-show="inputType==='folder'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Upload Project Folder</label>
+            <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                <input type="file" @change="handleFolderSelect($event)" class="hidden" x-ref="folderInput"
+                    webkitdirectory directory multiple>
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                </svg>
+                <button type="button" @click="$refs.folderInput.click()"
+                    class="mt-3 bg-blue-600 text-white px-4 py-2 rounded-md text-sm hover:bg-blue-700">
+                    Select Folder
+                </button>
+                <p class="mt-2 text-sm text-gray-500" x-text="folderInfo || 'Select your entire project folder (max 50MB)'"></p>
+            </div>
+        </div>
+
+        <!-- Upload ZIP -->
+        <div x-show="inputType==='zip'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Upload ZIP File</label>
+            <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center"
+                @dragover.prevent="dragOverZip=true" @dragleave="dragOverZip=false"
+                @drop.prevent="dragOverZip=false; handleZipDrop($event)"
+                :class="dragOverZip ? 'border-blue-500 bg-blue-50' : ''">
+                <input type="file" @change="handleZip($event)" class="hidden" x-ref="zipInput" accept=".zip">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                </svg>
+                <button type="button" @click="$refs.zipInput.click()"
+                    class="mt-3 bg-blue-600 text-white px-4 py-2 rounded-md text-sm hover:bg-blue-700">
+                    Choose ZIP File
+                </button>
+                <p class="mt-2 text-sm text-gray-500" x-text="zipFileName || 'Drag & drop or click — ZIP your project folder and upload (max 50MB)'"></p>
+            </div>
+        </div>
+
+        <!-- Local Path -->
+        <div x-show="inputType==='local_path'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Local Folder Path</label>
+            <input type="text" x-model="localPath"
+                class="w-full border border-gray-300 rounded-md px-3 py-2 font-mono text-sm focus:ring-blue-500 focus:border-blue-500"
+                placeholder="/path/to/your/project/folder">
+            <p class="mt-1 text-xs text-gray-500">Enter the full path to the project folder on this machine</p>
+            <button type="button" @click="validatePath()" x-show="localPath"
+                class="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium">
+                Validate Path
+            </button>
+            <p x-show="pathInfo" class="mt-2 text-sm text-green-600" x-text="pathInfo"></p>
+        </div>
+
+        <!-- Git URL -->
+        <div x-show="inputType==='git_url'" class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Git Repository URL</label>
+            <input type="url" x-model="gitUrl"
+                class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="https://github.com/user/repo.git">
+        </div>
+
+        <!-- Language Selection -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Language</label>
+            <select x-model="language" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="">Auto-detect</option>
+                <option value="php">PHP</option>
+                <option value="javascript">JavaScript / TypeScript</option>
+                <option value="python">Python</option>
+                <option value="ruby">Ruby</option>
+                <option value="java">Java</option>
+            </select>
+        </div>
+
+        <!-- Scan Type -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Scan Type</label>
+            <div class="grid grid-cols-3 gap-3">
+                <label class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
+                    :class="scanType==='hybrid' ? 'border-blue-500 ring-2 ring-blue-500' : 'border-gray-300'">
+                    <input type="radio" x-model="scanType" value="hybrid" class="sr-only">
+                    <span class="flex flex-1 flex-col">
+                        <span class="block text-sm font-medium text-gray-900">Hybrid</span>
+                        <span class="mt-1 text-xs text-gray-500">Rules + AI (Recommended)</span>
+                    </span>
+                </label>
+                <label class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
+                    :class="scanType==='rules' ? 'border-blue-500 ring-2 ring-blue-500' : 'border-gray-300'">
+                    <input type="radio" x-model="scanType" value="rules" class="sr-only">
+                    <span class="flex flex-1 flex-col">
+                        <span class="block text-sm font-medium text-gray-900">Rules Only</span>
+                        <span class="mt-1 text-xs text-gray-500">Semgrep patterns</span>
+                    </span>
+                </label>
+                <label class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
+                    :class="scanType==='ai' ? 'border-blue-500 ring-2 ring-blue-500' : 'border-gray-300'">
+                    <input type="radio" x-model="scanType" value="ai" class="sr-only">
+                    <span class="flex flex-1 flex-col">
+                        <span class="block text-sm font-medium text-gray-900">AI Only</span>
+                        <span class="mt-1 text-xs text-gray-500">Claude analysis</span>
+                    </span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="flex justify-end items-center space-x-4">
+            <p x-show="uploadProgress" class="text-sm text-blue-600" x-text="uploadProgress"></p>
+            <button type="submit" :disabled="loading"
+                class="bg-blue-600 text-white px-6 py-2 rounded-md font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                <span x-show="!loading">Start Scan</span>
+                <span x-show="loading">
+                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    Processing...
+                </span>
+            </button>
+        </div>
+
+        <!-- Error -->
+        <div x-show="error" class="mt-4 bg-red-50 border border-red-200 rounded-md p-4">
+            <p class="text-sm text-red-700" x-text="error"></p>
+        </div>
+    </form>
+</div>
+
+<script>
+function scanForm() {
+    return {
+        projectId: '',
+        inputType: 'paste',
+        codeContent: '',
+        gitUrl: '',
+        localPath: '',
+        pathInfo: '',
+        fileName: '',
+        fileData: null,
+        folderFiles: null,
+        folderInfo: '',
+        zipFile: null,
+        zipFileName: '',
+        language: '',
+        scanType: 'hybrid',
+        loading: false,
+        error: '',
+        uploadProgress: '',
+        dragOver: false,
+        dragOverZip: false,
+
+        handleFile(event) {
+            const file = event.target.files[0];
+            if (file) {
+                this.fileName = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                this.fileData = file;
+            }
+        },
+
+        handleFileDrop(event) {
+            const file = event.dataTransfer.files[0];
+            if (file) {
+                this.fileName = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                this.fileData = file;
+            }
+        },
+
+        handleFolderSelect(event) {
+            const files = event.target.files;
+            if (files.length > 0) {
+                this.folderFiles = files;
+                const totalSize = Array.from(files).reduce((sum, f) => sum + f.size, 0);
+                this.folderInfo = `${files.length} files selected (${(totalSize / 1024 / 1024).toFixed(1)} MB)`;
+            }
+        },
+
+        handleZip(event) {
+            const file = event.target.files[0];
+            if (file) {
+                this.zipFile = file;
+                this.zipFileName = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+            }
+        },
+
+        handleZipDrop(event) {
+            const file = event.dataTransfer.files[0];
+            if (file && file.name.endsWith('.zip')) {
+                this.zipFile = file;
+                this.zipFileName = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+            }
+        },
+
+        async validatePath() {
+            this.pathInfo = '';
+            try {
+                const resp = await fetch('/api/upload/local', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: this.localPath })
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    this.pathInfo = `Valid! Found ${data.file_count} source files`;
+                } else {
+                    this.error = data.detail || 'Invalid path';
+                }
+            } catch(e) {
+                this.error = e.message;
+            }
+        },
+
+        async submitScan() {
+            this.error = '';
+            this.loading = true;
+            this.uploadProgress = '';
+
+            try {
+                let content = '';
+                let actualInputType = this.inputType;
+
+                if (this.inputType === 'paste') {
+                    if (!this.codeContent.trim()) {
+                        this.error = 'Please paste some code';
+                        this.loading = false;
+                        return;
+                    }
+                    content = this.codeContent;
+
+                } else if (this.inputType === 'upload') {
+                    if (!this.fileData) {
+                        this.error = 'Please select a file';
+                        this.loading = false;
+                        return;
+                    }
+                    this.uploadProgress = 'Uploading file...';
+                    const formData = new FormData();
+                    formData.append('file', this.fileData);
+                    const uploadResp = await fetch('/api/upload/file', { method: 'POST', body: formData });
+                    if (!uploadResp.ok) {
+                        const err = await uploadResp.json();
+                        throw new Error(err.detail || 'Upload failed');
+                    }
+                    const uploadData = await uploadResp.json();
+                    content = uploadData.file_path;
+                    actualInputType = 'upload';
+
+                } else if (this.inputType === 'folder') {
+                    if (!this.folderFiles || this.folderFiles.length === 0) {
+                        this.error = 'Please select a folder';
+                        this.loading = false;
+                        return;
+                    }
+                    this.uploadProgress = `Uploading ${this.folderFiles.length} files...`;
+                    const formData = new FormData();
+                    for (let i = 0; i < this.folderFiles.length; i++) {
+                        formData.append('files', this.folderFiles[i]);
+                    }
+                    const uploadResp = await fetch('/api/upload/folder', { method: 'POST', body: formData });
+                    if (!uploadResp.ok) {
+                        const err = await uploadResp.json();
+                        throw new Error(err.detail || 'Folder upload failed');
+                    }
+                    const uploadData = await uploadResp.json();
+                    content = uploadData.folder_path;
+                    this.uploadProgress = `Uploaded ${uploadData.file_count} files`;
+                    actualInputType = 'upload';
+
+                } else if (this.inputType === 'zip') {
+                    if (!this.zipFile) {
+                        this.error = 'Please select a ZIP file';
+                        this.loading = false;
+                        return;
+                    }
+                    this.uploadProgress = 'Uploading and extracting ZIP...';
+                    const formData = new FormData();
+                    formData.append('file', this.zipFile);
+                    const uploadResp = await fetch('/api/upload/zip', { method: 'POST', body: formData });
+                    if (!uploadResp.ok) {
+                        const err = await uploadResp.json();
+                        throw new Error(err.detail || 'ZIP upload failed');
+                    }
+                    const uploadData = await uploadResp.json();
+                    content = uploadData.folder_path;
+                    this.uploadProgress = `Extracted ${uploadData.file_count} source files`;
+                    actualInputType = 'upload';
+
+                } else if (this.inputType === 'local_path') {
+                    if (!this.localPath.trim()) {
+                        this.error = 'Please enter a folder path';
+                        this.loading = false;
+                        return;
+                    }
+                    this.uploadProgress = 'Validating path...';
+                    const pathResp = await fetch('/api/upload/local', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ path: this.localPath })
+                    });
+                    if (!pathResp.ok) {
+                        const err = await pathResp.json();
+                        throw new Error(err.detail || 'Invalid path');
+                    }
+                    const pathData = await pathResp.json();
+                    content = pathData.folder_path;
+                    this.uploadProgress = `Found ${pathData.file_count} source files`;
+                    actualInputType = 'upload';
+
+                } else if (this.inputType === 'git_url') {
+                    if (!this.gitUrl.trim()) {
+                        this.error = 'Please enter a Git URL';
+                        this.loading = false;
+                        return;
+                    }
+                    this.uploadProgress = 'Cloning repository...';
+                    const cloneResp = await fetch(`/api/upload/git?url=${encodeURIComponent(this.gitUrl)}`, { method: 'POST' });
+                    if (!cloneResp.ok) {
+                        const err = await cloneResp.json();
+                        throw new Error(err.detail || 'Clone failed');
+                    }
+                    const cloneData = await cloneResp.json();
+                    content = cloneData.clone_path;
+                    actualInputType = 'upload';
+                }
+
+                this.uploadProgress = 'Starting scan...';
+
+                const resp = await fetch('/api/scans/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        project_id: this.projectId,
+                        scan_type: this.scanType,
+                        code_input: {
+                            type: actualInputType,
+                            content: content,
+                            language: this.language || null,
+                        }
+                    })
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || 'Scan creation failed');
+                }
+
+                const scan = await resp.json();
+                window.location.href = `/scan/${scan.id}`;
+            } catch (e) {
+                this.error = e.message;
+            } finally {
+                this.loading = false;
+                this.uploadProgress = '';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

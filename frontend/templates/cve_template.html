@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}VulSight — CVE Template{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="/findings/{{ finding.id }}" class="text-blue-600 hover:text-blue-800 text-sm">&larr; Back to Finding</a>
+    <h1 class="text-3xl font-bold text-gray-900 mt-2">CVE Template Generator</h1>
+    <p class="mt-1 text-gray-500">Generate a CVE JSON 5.x template for: <strong>{{ finding.vulnerability_type }}</strong></p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6" x-data="cveForm()">
+    <!-- Form -->
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-lg font-semibold text-gray-900 mb-4">Project Information</h2>
+        <form @submit.prevent="generate()">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Vendor Name</label>
+                    <input type="text" x-model="vendor" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="e.g. vendor_name">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Product Name</label>
+                    <input type="text" x-model="product" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="e.g. product_name">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Affected Version</label>
+                    <input type="text" x-model="version" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="e.g. 1.2.3">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Repository URL</label>
+                    <input type="url" x-model="repoUrl" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="https://github.com/...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Assigner Org ID</label>
+                    <input type="text" x-model="assignerOrgId" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="UUID from CNA">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Assigner Short Name</label>
+                    <input type="text" x-model="assignerShortName" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="e.g. your_cna_name">
+                </div>
+            </div>
+            <div class="mt-6">
+                <button type="submit" :disabled="loading"
+                    class="w-full bg-purple-600 text-white px-4 py-2 rounded-md font-medium hover:bg-purple-700 disabled:opacity-50">
+                    <span x-show="!loading">Generate CVE JSON 5.x Template</span>
+                    <span x-show="loading">Generating...</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Vulnerability Summary -->
+        <div class="mt-6 pt-6 border-t border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-700 mb-2">Vulnerability Summary</h3>
+            <dl class="space-y-1 text-sm">
+                <div class="flex justify-between">
+                    <dt class="text-gray-500">Type:</dt>
+                    <dd class="font-medium">{{ finding.vulnerability_type }}</dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-gray-500">CWE:</dt>
+                    <dd class="font-mono">{{ finding.cwe_id or 'N/A' }}</dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-gray-500">Severity:</dt>
+                    <dd><span class="px-2 py-0.5 text-xs font-bold rounded severity-{{ finding.severity }}">{{ finding.severity|upper }}</span></dd>
+                </div>
+                {% if finding.cvss_score %}
+                <div class="flex justify-between">
+                    <dt class="text-gray-500">CVSS:</dt>
+                    <dd class="font-medium">{{ finding.cvss_score }}</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </div>
+    </div>
+
+    <!-- JSON Output -->
+    <div class="bg-white shadow rounded-lg p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-semibold text-gray-900">CVE JSON Output</h2>
+            <button x-show="jsonOutput" @click="copyJson()"
+                class="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                Copy JSON
+            </button>
+        </div>
+        <div x-show="!jsonOutput" class="text-center py-16 text-gray-400">
+            <p>Fill in the project info and click Generate</p>
+        </div>
+        <pre x-show="jsonOutput" class="bg-gray-900 text-green-400 rounded-lg p-4 overflow-auto text-xs max-h-[600px]"><code x-text="jsonOutput"></code></pre>
+
+        <div x-show="jsonOutput" class="mt-4">
+            <a :href="'data:application/json;charset=utf-8,' + encodeURIComponent(jsonOutput)"
+               :download="'CVE-template-' + '{{ finding.id[:8] }}' + '.json'"
+               class="block w-full text-center bg-gray-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-800">
+                Download JSON File
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+function cveForm() {
+    return {
+        vendor: '',
+        product: '',
+        version: '',
+        repoUrl: '',
+        assignerOrgId: '',
+        assignerShortName: '',
+        jsonOutput: '',
+        loading: false,
+
+        async generate() {
+            this.loading = true;
+            try {
+                const resp = await fetch('/api/cve/findings/{{ finding.id }}/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        vendor: this.vendor,
+                        product: this.product,
+                        version: this.version,
+                        repo_url: this.repoUrl,
+                        assigner_org_id: this.assignerOrgId,
+                        assigner_short_name: this.assignerShortName,
+                    })
+                });
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    alert(err.detail || 'Generation failed');
+                    return;
+                }
+                const data = await resp.json();
+                this.jsonOutput = JSON.stringify(data, null, 2);
+            } catch(e) {
+                alert('Error: ' + e.message);
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        copyJson() {
+            navigator.clipboard.writeText(this.jsonOutput);
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+rules:
+  - id: vulsight-java-deserialization
+    pattern-either:
+      - pattern: |
+          ObjectInputStream $OIS = new ObjectInputStream($...INPUT);
+          ...
+          $OIS.readObject();
+      - pattern: |
+          new ObjectInputStream($...INPUT).readObject();
+      - pattern: |
+          ObjectInputStream $OIS = new ObjectInputStream(request.getInputStream());
+      - pattern: |
+          (ObjectInputStream) $...STREAM.readObject();
+      - pattern: |
+          XMLDecoder $DECODER = new XMLDecoder($...INPUT);
+          ...
+          $DECODER.readObject();
+      - pattern: |
+          new XMLDecoder($...INPUT).readObject();
+      - patterns:
+          - pattern: |
+              $X = ($TYPE) $OIS.readObject();
+          - pattern-not-inside: |
+              if ($OIS instanceof ObjectInputFilter) { ... }
+      - pattern: |
+          $OIS.readUnshared();
+      - pattern: |
+          SerializationUtils.deserialize($...INPUT);
+      - pattern: |
+          $MAPPER.enableDefaultTyping(...);
+      - pattern: |
+          @JsonTypeInfo(use = JsonTypeInfo.Id.CLASS, ...)
+    message: |
+      Insecure Deserialization vulnerability detected. Untrusted data is being
+      deserialized using Java ObjectInputStream, XMLDecoder, Apache Commons
+      SerializationUtils, or Jackson with default typing enabled. An attacker can craft
+      malicious serialized objects using gadget chains (e.g., Commons Collections,
+      Spring, JNDI) to achieve remote code execution, denial of service, or
+      authentication bypass.
+    metadata:
+      vulnerability_type: Insecure Deserialization
+      cwe:
+        - CWE-502
+      owasp:
+        - A08:2021 - Software and Data Integrity Failures
+      confidence: HIGH
+      impact: CRITICAL
+      remediation: |
+        Avoid deserializing data from untrusted sources. Use ObjectInputFilter (Java 9+)
+        or a custom resolveClass() override to restrict allowed classes. Replace Java
+        serialization with safer formats (JSON, Protocol Buffers). For Jackson, avoid
+        enableDefaultTyping() and use @JsonTypeInfo with JsonTypeInfo.Id.NAME with a
+        type whitelist. Keep all libraries updated to patch known gadget chains.
+    severity: ERROR
+    languages:
+      - java

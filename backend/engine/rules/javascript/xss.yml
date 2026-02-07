@@ -1,0 +1,52 @@
+rules:
+  - id: vulsight-javascript-xss
+    pattern-either:
+      - pattern: |
+          document.getElementById($EL).innerHTML = $...USER_INPUT;
+      - pattern: |
+          $EL.innerHTML = $...USER_INPUT;
+      - pattern: |
+          $EL.outerHTML = $...USER_INPUT;
+      - pattern: |
+          document.write($...USER_INPUT);
+      - pattern: |
+          document.writeln($...USER_INPUT);
+      - pattern: |
+          $EL.insertAdjacentHTML($POS, $...USER_INPUT);
+      - pattern: |
+          $...JQUERY.html($...USER_INPUT);
+      - pattern: |
+          $($SEL).html($...USER_INPUT);
+      - pattern: |
+          $($SEL).append($...USER_INPUT);
+      - pattern: |
+          res.send($...PREFIX + req.query.$PARAM + $...SUFFIX);
+      - pattern: |
+          res.send($...PREFIX + req.body.$PARAM + $...SUFFIX);
+      - pattern: |
+          res.send(`... ${req.query.$PARAM} ...`);
+      - pattern: |
+          res.send(`... ${req.body.$PARAM} ...`);
+    message: |
+      Cross-Site Scripting (XSS) vulnerability detected. Unsanitized data is being
+      inserted into the DOM using a dangerous sink such as innerHTML, outerHTML,
+      document.write, insertAdjacentHTML, or jQuery .html()/.append(). On the server
+      side, user input from req.query or req.body is reflected directly in the response.
+      An attacker can inject malicious scripts that execute in victims' browsers.
+    metadata:
+      vulnerability_type: Cross-Site Scripting (XSS)
+      cwe:
+        - CWE-79
+      owasp:
+        - A03:2021 - Injection
+      confidence: MEDIUM
+      impact: MEDIUM
+      remediation: |
+        Client-side: Use textContent instead of innerHTML for text. Use DOMPurify to
+        sanitize HTML before inserting into the DOM. Avoid document.write entirely.
+        Server-side: Use a templating engine with auto-escaping (e.g., EJS with <%=, Handlebars).
+        Encode output with a library like he or xss-filters. Set Content-Security-Policy headers.
+    severity: ERROR
+    languages:
+      - javascript
+      - typescript

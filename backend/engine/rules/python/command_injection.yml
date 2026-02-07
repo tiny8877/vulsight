@@ -1,0 +1,58 @@
+rules:
+  - id: vulsight-python-command-injection
+    pattern-either:
+      - pattern: |
+          os.system($...PREFIX + $...USER_INPUT + $...SUFFIX)
+      - pattern: |
+          os.system(f"... {$...USER_INPUT} ...")
+      - pattern: |
+          os.system("...".format($...USER_INPUT))
+      - pattern: |
+          os.system("..." % $...USER_INPUT)
+      - pattern: |
+          os.popen($...PREFIX + $...USER_INPUT + $...SUFFIX)
+      - pattern: |
+          os.popen(f"... {$...USER_INPUT} ...")
+      - pattern: |
+          subprocess.call($...CMD, shell=True)
+      - pattern: |
+          subprocess.run($...CMD, shell=True)
+      - pattern: |
+          subprocess.Popen($...CMD, shell=True)
+      - pattern: |
+          subprocess.check_output($...CMD, shell=True)
+      - pattern: |
+          subprocess.getoutput($...CMD)
+      - pattern: |
+          subprocess.getstatusoutput($...CMD)
+      - patterns:
+          - pattern: |
+              $CMD = ... + request.$ATTR.$PARAM + ...
+              ...
+              os.system($CMD)
+      - patterns:
+          - pattern: |
+              $CMD = f"... {request.$ATTR.$PARAM} ..."
+              ...
+              subprocess.run($CMD, shell=True)
+    message: |
+      Command Injection vulnerability detected. User-controlled input is incorporated
+      into a shell command via os.system(), os.popen(), or subprocess with shell=True.
+      An attacker can inject shell metacharacters (;, |, &&, ||, $(), ``) to execute
+      arbitrary operating system commands, leading to full system compromise.
+    metadata:
+      vulnerability_type: Command Injection
+      cwe:
+        - CWE-78
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: CRITICAL
+      remediation: |
+        Use subprocess with shell=False (the default) and pass arguments as a list:
+        subprocess.run(["cmd", "arg1", "arg2"]). Use shlex.quote() if shell=True is
+        unavoidable. Validate user input against an allowlist of permitted values.
+        Avoid os.system() and os.popen() entirely in favor of the subprocess module.
+    severity: ERROR
+    languages:
+      - python

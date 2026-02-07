@@ -1,0 +1,56 @@
+rules:
+  - id: vulsight-ruby-mass-assignment
+    pattern-either:
+      - pattern: |
+          $MODEL.new(params)
+      - pattern: |
+          $MODEL.new(params[$KEY])
+      - pattern: |
+          $MODEL.create(params)
+      - pattern: |
+          $MODEL.create(params[$KEY])
+      - pattern: |
+          $MODEL.update(params)
+      - pattern: |
+          $MODEL.update(params[$KEY])
+      - pattern: |
+          $MODEL.update_attributes(params)
+      - pattern: |
+          $MODEL.update_attributes(params[$KEY])
+      - pattern: |
+          $MODEL.assign_attributes(params)
+      - pattern: |
+          $MODEL.assign_attributes(params[$KEY])
+      - patterns:
+          - pattern: |
+              params.permit!
+          - pattern-not-inside: |
+              # ...safe...
+              params.permit!
+      - pattern: |
+          $MODEL.new(request.parameters)
+      - pattern: |
+          $MODEL.update_columns($...ARGS)
+    message: |
+      Mass Assignment vulnerability detected. User-supplied parameters from the request
+      are passed directly to a model's create, update, or initialization method without
+      using strong parameters (permit) to whitelist allowed attributes. An attacker can
+      inject unexpected parameters to modify sensitive fields such as is_admin, role,
+      password, or account_balance, leading to privilege escalation or data manipulation.
+    metadata:
+      vulnerability_type: Mass Assignment
+      cwe:
+        - CWE-915
+      owasp:
+        - A04:2021 - Insecure Design
+      confidence: MEDIUM
+      impact: HIGH
+      remediation: |
+        Use Rails strong parameters to whitelist permitted attributes:
+        params.require(:user).permit(:name, :email, :password)
+        Never use params.permit! in production code. Define attr_accessible or
+        attr_protected in older Rails versions. Review permitted attributes carefully
+        to exclude sensitive fields (role, admin, verified, etc.).
+    severity: WARNING
+    languages:
+      - ruby

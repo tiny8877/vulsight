@@ -1,0 +1,67 @@
+rules:
+  - id: vulsight-java-sqli
+    pattern-either:
+      - pattern: |
+          String $QUERY = "..." + $...USER_INPUT + "...";
+          ...
+          $STMT.executeQuery($QUERY);
+      - pattern: |
+          String $QUERY = "..." + $...USER_INPUT + "...";
+          ...
+          $STMT.execute($QUERY);
+      - pattern: |
+          String $QUERY = "..." + $...USER_INPUT + "...";
+          ...
+          $STMT.executeUpdate($QUERY);
+      - pattern: |
+          $STMT.executeQuery("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $STMT.execute("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $STMT.executeUpdate("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $CONN.createStatement().executeQuery("..." + $...USER_INPUT + "...");
+      - pattern: |
+          String $QUERY = String.format("...", $...USER_INPUT);
+          ...
+          $STMT.executeQuery($QUERY);
+      - pattern: |
+          $STMT.executeQuery(String.format("...", $...USER_INPUT));
+      - pattern: |
+          String $QUERY = "..." + request.getParameter($PARAM) + "...";
+          ...
+          $STMT.executeQuery($QUERY);
+      - pattern: |
+          $STMT.executeQuery("..." + request.getParameter($PARAM) + "...");
+      - pattern: |
+          $EM.createQuery("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $EM.createNativeQuery("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $SESSION.createQuery("..." + $...USER_INPUT + "...");
+      - pattern: |
+          $SESSION.createSQLQuery("..." + $...USER_INPUT + "...");
+    message: |
+      SQL Injection vulnerability detected. User-controlled input is concatenated into
+      a SQL query string and executed via Statement.executeQuery(), execute(),
+      executeUpdate(), or JPA/Hibernate createQuery()/createNativeQuery(). An attacker
+      can manipulate the SQL query to bypass authentication, extract or modify sensitive
+      data, drop tables, or in some databases execute operating system commands.
+    metadata:
+      vulnerability_type: SQL Injection
+      cwe:
+        - CWE-89
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: HIGH
+      remediation: |
+        Use PreparedStatement with parameterized queries:
+        PreparedStatement ps = conn.prepareStatement("SELECT * FROM users WHERE id = ?");
+        ps.setInt(1, userId);
+        For JPA: em.createQuery("SELECT u FROM User u WHERE u.name = :name").setParameter("name", userName);
+        For Hibernate: session.createQuery("FROM User WHERE name = :name").setParameter("name", userName);
+        Never concatenate user input into SQL strings.
+    severity: ERROR
+    languages:
+      - java

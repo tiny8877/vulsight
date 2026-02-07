@@ -1,0 +1,66 @@
+rules:
+  - id: vulsight-javascript-ssrf
+    pattern-either:
+      - pattern: |
+          fetch(req.query.$PARAM);
+      - pattern: |
+          fetch(req.body.$PARAM);
+      - pattern: |
+          fetch($...PREFIX + req.query.$PARAM + $...SUFFIX);
+      - pattern: |
+          fetch(`... ${req.query.$PARAM} ...`);
+      - pattern: |
+          fetch(`... ${req.body.$PARAM} ...`);
+      - pattern: |
+          axios.get(req.query.$PARAM);
+      - pattern: |
+          axios.get(req.body.$PARAM);
+      - pattern: |
+          axios.get($...PREFIX + req.query.$PARAM + $...SUFFIX);
+      - pattern: |
+          axios.get(`... ${req.query.$PARAM} ...`);
+      - pattern: |
+          axios.get(`... ${req.body.$PARAM} ...`);
+      - pattern: |
+          axios($...CONFIG);
+          ...
+          $...CONFIG.url = req.body.$PARAM;
+      - pattern: |
+          http.get(req.query.$PARAM, ...);
+      - pattern: |
+          http.get(req.body.$PARAM, ...);
+      - pattern: |
+          http.request(req.query.$PARAM, ...);
+      - pattern: |
+          request(req.query.$PARAM, ...);
+      - pattern: |
+          request(req.body.$PARAM, ...);
+      - pattern: |
+          got(req.query.$PARAM);
+      - pattern: |
+          got(req.body.$PARAM);
+    message: |
+      Server-Side Request Forgery (SSRF) vulnerability detected. User-controlled input
+      from request parameters is used directly as a URL in an HTTP client call (fetch,
+      axios, http.get, request, got). An attacker can force the server to make requests
+      to internal services, cloud metadata endpoints (e.g., 169.254.169.254), or
+      arbitrary external hosts, potentially exposing sensitive data or accessing
+      internal infrastructure.
+    metadata:
+      vulnerability_type: Server-Side Request Forgery (SSRF)
+      cwe:
+        - CWE-918
+      owasp:
+        - A10:2021 - Server-Side Request Forgery
+      confidence: HIGH
+      impact: HIGH
+      remediation: |
+        Validate and sanitize user-supplied URLs against an allowlist of permitted
+        domains and protocols. Block requests to private/internal IP ranges
+        (10.x.x.x, 172.16.x.x, 192.168.x.x, 127.0.0.1, 169.254.169.254).
+        Use a URL parser to verify the hostname before making the request. Implement
+        network-level controls to restrict outbound traffic from the application server.
+    severity: ERROR
+    languages:
+      - javascript
+      - typescript

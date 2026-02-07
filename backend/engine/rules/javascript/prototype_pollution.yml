@@ -1,0 +1,66 @@
+rules:
+  - id: vulsight-javascript-prototype-pollution
+    pattern-either:
+      - pattern: |
+          $OBJ[$KEY1][$KEY2] = $VALUE;
+      - pattern: |
+          function $FUNC($OBJ, $PATH, $VALUE) {
+            ...
+            $TARGET[$KEY] = $VALUE;
+          }
+      - pattern: |
+          Object.assign($TARGET, $...USER_INPUT);
+      - pattern: |
+          _.merge($TARGET, $...USER_INPUT);
+      - pattern: |
+          _.defaultsDeep($TARGET, $...USER_INPUT);
+      - pattern: |
+          _.set($OBJ, $PATH, $VALUE);
+      - pattern: |
+          $OBJ[req.body.$KEY] = req.body.$VALUE;
+      - pattern: |
+          $OBJ[req.query.$KEY] = req.query.$VALUE;
+      - patterns:
+          - pattern: |
+              function $FUNC($...ARGS) {
+                ...
+                for (var $KEY in $SRC) {
+                  $DST[$KEY] = $SRC[$KEY];
+                }
+                ...
+              }
+          - pattern-not: |
+              function $FUNC($...ARGS) {
+                ...
+                for (var $KEY in $SRC) {
+                  if ($SRC.hasOwnProperty($KEY)) {
+                    $DST[$KEY] = $SRC[$KEY];
+                  }
+                }
+                ...
+              }
+    message: |
+      Prototype Pollution vulnerability detected. User-controllable input is used to
+      set properties on JavaScript objects through dynamic property assignment, deep
+      merge utilities (lodash merge, defaultsDeep), or recursive object copy functions.
+      An attacker can inject __proto__, constructor, or prototype properties to modify
+      the behavior of all objects in the application, leading to denial of service,
+      authentication bypass, or remote code execution.
+    metadata:
+      vulnerability_type: Prototype Pollution
+      cwe:
+        - CWE-1321
+      owasp:
+        - A03:2021 - Injection
+      confidence: MEDIUM
+      impact: HIGH
+      remediation: |
+        Validate and sanitize object keys before assignment. Reject keys like __proto__,
+        constructor, and prototype. Use Object.create(null) for dictionary objects.
+        Use Map instead of plain objects for user-controlled keys. Update lodash to
+        version 4.17.12+ which includes prototype pollution fixes. Use Object.freeze
+        on Object.prototype in critical applications.
+    severity: WARNING
+    languages:
+      - javascript
+      - typescript

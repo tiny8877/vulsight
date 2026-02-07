@@ -1,0 +1,43 @@
+rules:
+  - id: vulsight-php-sql-injection
+    pattern-either:
+      - pattern: |
+          mysqli_query($conn, "..." . $...USER_INPUT . "...");
+      - pattern: |
+          mysqli_query($conn, "..." . $_GET[$KEY] . "...");
+      - pattern: |
+          mysqli_query($conn, "..." . $_POST[$KEY] . "...");
+      - pattern: |
+          mysqli_query($conn, "..." . $_REQUEST[$KEY] . "...");
+      - pattern: |
+          $...PDO->query("..." . $...USER_INPUT . "...");
+      - pattern: |
+          $...PDO->exec("..." . $...USER_INPUT . "...");
+      - pattern: |
+          mysql_query("..." . $_GET[$KEY] . "...");
+      - pattern: |
+          mysql_query("..." . $_POST[$KEY] . "...");
+      - pattern: |
+          $...STMT = "SELECT ... " . $...USER_INPUT . "...";
+          ...
+          mysqli_query($CONN, $...STMT);
+    message: |
+      SQL Injection vulnerability detected. User-controlled input is concatenated
+      directly into a SQL query string without proper sanitization or parameterized
+      queries. An attacker can manipulate the SQL query to access, modify, or delete
+      data in the database, or in some cases execute operating system commands.
+    metadata:
+      vulnerability_type: SQL Injection
+      cwe:
+        - CWE-89
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: HIGH
+      remediation: |
+        Use parameterized queries (prepared statements) instead of string concatenation.
+        For PDO: $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?"); $stmt->execute([$id]);
+        For MySQLi: $stmt = $conn->prepare("SELECT * FROM users WHERE id = ?"); $stmt->bind_param("i", $id);
+    severity: ERROR
+    languages:
+      - php

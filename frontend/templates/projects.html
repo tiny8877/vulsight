@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}VulSight — Projects{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex justify-between items-center">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-900">Projects</h1>
+        <p class="mt-1 text-gray-500">Manage your scanning projects</p>
+    </div>
+</div>
+
+<!-- New Project Form -->
+<div class="bg-white shadow rounded-lg p-6 mb-6" x-data="{ open: false, name: '', description: '', loading: false }">
+    <button @click="open = !open" class="flex items-center text-blue-600 hover:text-blue-800 font-medium text-sm">
+        <svg class="h-5 w-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+        </svg>
+        Create New Project
+    </button>
+    <form x-show="open" x-cloak @submit.prevent="createProject()" class="mt-4 space-y-4">
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
+            <input type="text" x-model="name" required class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="My Web App">
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Description (optional)</label>
+            <textarea x-model="description" rows="2" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm" placeholder="Description..."></textarea>
+        </div>
+        <button type="submit" :disabled="loading" class="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+            <span x-show="!loading">Create Project</span>
+            <span x-show="loading">Creating...</span>
+        </button>
+    </form>
+</div>
+
+<!-- Projects List -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for project in projects %}
+    <div class="bg-white shadow rounded-lg p-6 hover:shadow-md transition">
+        <div class="flex justify-between items-start">
+            <h3 class="text-lg font-semibold text-gray-900">{{ project.name }}</h3>
+            <button onclick="deleteProject('{{ project.id }}', '{{ project.name }}')"
+                class="text-gray-400 hover:text-red-500 text-sm">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+            </button>
+        </div>
+        {% if project.description %}
+        <p class="text-sm text-gray-500 mt-1">{{ project.description }}</p>
+        {% endif %}
+        <p class="text-xs text-gray-400 mt-3">Created: {{ project.created_at.strftime('%Y-%m-%d') }}</p>
+        <div class="mt-4 flex space-x-3">
+            <a href="/scan/new?project={{ project.id }}" class="text-sm text-blue-600 hover:text-blue-800 font-medium">New Scan</a>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-span-full text-center py-12 text-gray-500">
+        <p>No projects yet. Create one above to get started.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+async function createProject() {
+    const name = document.querySelector('[x-model="name"]')?.value;
+    if (!name) return;
+
+    const resp = await fetch('/api/projects/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description: document.querySelector('[x-model="description"]')?.value || '' })
+    });
+    if (resp.ok) window.location.reload();
+    else alert('Failed to create project');
+}
+
+async function deleteProject(id, name) {
+    if (!confirm(`Delete project "${name}" and all its scans?`)) return;
+    const resp = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
+    if (resp.ok) window.location.reload();
+    else alert('Failed to delete');
+}
+</script>
+{% endblock %}

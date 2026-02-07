@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}VulSight — Scan {{ scan.id[:8] }}{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-start">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-900">Scan Results</h1>
+        <p class="mt-1 text-gray-500 font-mono text-sm">{{ scan.id }}</p>
+    </div>
+    <div class="flex space-x-3">
+        {% if scan.status == 'completed' %}
+        <button onclick="generateReport('{{ scan.id }}')"
+            class="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-green-700">
+            Generate PDF Report
+        </button>
+        {% endif %}
+        <a href="/scan/new" class="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700">New Scan</a>
+    </div>
+</div>
+
+<!-- Scan Info + Progress -->
+<div class="bg-white shadow rounded-lg p-6 mb-6"
+    {% if scan.status in ['queued', 'running'] %}
+    hx-get="/api/scans/{{ scan.id }}/status"
+    hx-trigger="every 2s"
+    hx-swap="none"
+    hx-on::after-request="updateProgress(event)"
+    {% endif %}>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div>
+            <span class="text-xs text-gray-500 uppercase">Status</span>
+            <p class="font-semibold" id="scan-status">
+                {% if scan.status == 'completed' %}
+                <span class="text-green-600">Completed</span>
+                {% elif scan.status == 'running' %}
+                <span class="text-blue-600">Running...</span>
+                {% elif scan.status == 'failed' %}
+                <span class="text-red-600">Failed</span>
+                {% else %}
+                <span class="text-gray-600">{{ scan.status }}</span>
+                {% endif %}
+            </p>
+        </div>
+        <div>
+            <span class="text-xs text-gray-500 uppercase">Language</span>
+            <p class="font-semibold">{{ scan.language or 'Detecting...' }}</p>
+        </div>
+        <div>
+            <span class="text-xs text-gray-500 uppercase">Type</span>
+            <p class="font-semibold">{{ scan.scan_type }}</p>
+        </div>
+        <div>
+            <span class="text-xs text-gray-500 uppercase">Files / Lines</span>
+            <p class="font-semibold">{{ scan.total_files }} / {{ scan.total_lines }}</p>
+        </div>
+    </div>
+
+    {% if scan.status in ['queued', 'running'] %}
+    <div class="w-full bg-gray-200 rounded-full h-3">
+        <div id="progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-500" style="width: {{ scan.progress_pct }}%"></div>
+    </div>
+    <p class="text-sm text-gray-500 mt-1" id="progress-text">{{ scan.progress_pct }}%</p>
+    {% endif %}
+
+    {% if scan.error_message %}
+    <div class="mt-4 bg-red-50 border border-red-200 rounded-md p-4">
+        <p class="text-sm text-red-700">{{ scan.error_message }}</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Findings Table -->
+{% if findings %}
+<div class="bg-white shadow rounded-lg" x-data="{ filter: 'all' }">
+    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-gray-900">Findings ({{ findings|length }})</h2>
+        <div class="flex space-x-2">
+            <button @click="filter='all'" :class="filter==='all' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'" class="px-3 py-1 rounded text-xs font-medium">All</button>
+            <button @click="filter='critical'" :class="filter==='critical' ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'" class="px-3 py-1 rounded text-xs font-medium">Critical</button>
+            <button @click="filter='high'" :class="filter==='high' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700'" class="px-3 py-1 rounded text-xs font-medium">High</button>
+            <button @click="filter='medium'" :class="filter==='medium' ? 'bg-yellow-500 text-white' : 'bg-gray-100 text-gray-700'" class="px-3 py-1 rounded text-xs font-medium">Medium</button>
+            <button @click="filter='low'" :class="filter==='low' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700'" class="px-3 py-1 rounded text-xs font-medium">Low</button>
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Severity</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">CWE</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">File</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Lines</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Source</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {% for finding in findings %}
+                <tr x-show="filter === 'all' || filter === '{{ finding.severity }}'"
+                    class="hover:bg-gray-50 {% if finding.is_false_positive %}opacity-50{% endif %}">
+                    <td class="px-6 py-4 text-sm text-gray-500">{{ loop.index }}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 text-xs font-bold rounded severity-{{ finding.severity }}">{{ finding.severity|upper }}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ finding.vulnerability_type }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500 font-mono">{{ finding.cwe_id or '—' }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500 font-mono truncate max-w-[200px]">{{ finding.file_path }}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">{{ finding.line_start }}-{{ finding.line_end }}</td>
+                    <td class="px-6 py-4 text-sm">
+                        {% if finding.source == 'both' %}
+                        <span class="px-2 py-1 text-xs rounded bg-purple-100 text-purple-800">both</span>
+                        {% elif finding.source == 'rule' %}
+                        <span class="px-2 py-1 text-xs rounded bg-green-100 text-green-800">rule</span>
+                        {% else %}
+                        <span class="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">ai</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-sm">
+                        <a href="/findings/{{ finding.id }}" class="text-blue-600 hover:text-blue-800 mr-3">Details</a>
+                        <a href="/findings/{{ finding.id }}/cve" class="text-purple-600 hover:text-purple-800">CVE</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% elif scan.status == 'completed' %}
+<div class="bg-white shadow rounded-lg p-12 text-center">
+    <svg class="mx-auto h-12 w-12 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    <h3 class="mt-4 text-lg font-medium text-gray-900">No vulnerabilities found</h3>
+    <p class="mt-1 text-gray-500">The scan completed without detecting any security issues.</p>
+</div>
+{% endif %}
+
+<script>
+function updateProgress(event) {
+    try {
+        const data = JSON.parse(event.detail.xhr.responseText);
+        document.getElementById('progress-bar').style.width = data.progress_pct + '%';
+        document.getElementById('progress-text').textContent = data.progress_pct + '%';
+        if (data.status === 'completed' || data.status === 'failed') {
+            window.location.reload();
+        }
+    } catch(e) {}
+}
+
+async function generateReport(scanId) {
+    try {
+        const resp = await fetch(`/api/reports/scan/${scanId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ include_pocs: true, include_remediation: true })
+        });
+        if (!resp.ok) {
+            const err = await resp.json();
+            alert(err.detail || 'Report generation failed');
+            return;
+        }
+        const report = await resp.json();
+        window.open(`/api/reports/${report.id}/download`, '_blank');
+    } catch(e) {
+        alert('Error: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

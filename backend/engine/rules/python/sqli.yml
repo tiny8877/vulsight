@@ -1,0 +1,59 @@
+rules:
+  - id: vulsight-python-sqli
+    pattern-either:
+      - pattern: |
+          cursor.execute("..." + $...USER_INPUT + "...")
+      - pattern: |
+          cursor.execute(f"... {$...USER_INPUT} ...")
+      - pattern: |
+          cursor.execute("...".format($...USER_INPUT))
+      - pattern: |
+          cursor.execute("..." % $...USER_INPUT)
+      - pattern: |
+          $DB.execute("..." + $...USER_INPUT + "...")
+      - pattern: |
+          $DB.execute(f"... {$...USER_INPUT} ...")
+      - pattern: |
+          $DB.execute("...".format($...USER_INPUT))
+      - pattern: |
+          $DB.execute("..." % $...USER_INPUT)
+      - pattern: |
+          $DB.executemany("..." + $...USER_INPUT + "...", ...)
+      - pattern: |
+          $SESSION.execute(text("..." + $...USER_INPUT + "..."))
+      - pattern: |
+          $SESSION.execute(text(f"... {$...USER_INPUT} ..."))
+      - patterns:
+          - pattern: |
+              $QUERY = "..." + request.$ATTR.$PARAM + "..."
+              ...
+              cursor.execute($QUERY)
+      - patterns:
+          - pattern: |
+              $QUERY = f"... {request.$ATTR.$PARAM} ..."
+              ...
+              $DB.execute($QUERY)
+    message: |
+      SQL Injection vulnerability detected. User-controlled input is concatenated or
+      interpolated directly into a SQL query string. An attacker can manipulate the
+      query to bypass authentication, extract sensitive data from the database, modify
+      or delete records, or in some cases achieve remote code execution through
+      database-specific features (e.g., xp_cmdshell, LOAD_FILE).
+    metadata:
+      vulnerability_type: SQL Injection
+      cwe:
+        - CWE-89
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: HIGH
+      remediation: |
+        Use parameterized queries with placeholders:
+        cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        For SQLAlchemy, use bound parameters:
+        session.execute(text("SELECT * FROM users WHERE id = :id"), {"id": user_id})
+        Use an ORM (SQLAlchemy, Django ORM) for query construction. Never use string
+        formatting (f-strings, .format(), % operator, concatenation) for SQL queries.
+    severity: ERROR
+    languages:
+      - python

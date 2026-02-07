@@ -1,0 +1,62 @@
+rules:
+  - id: vulsight-php-rce
+    pattern-either:
+      - pattern: |
+          exec($_GET[$KEY]);
+      - pattern: |
+          exec($_POST[$KEY]);
+      - pattern: |
+          exec($...PREFIX . $_GET[$KEY] . $...SUFFIX);
+      - pattern: |
+          exec($...PREFIX . $_POST[$KEY] . $...SUFFIX);
+      - pattern: |
+          system($_GET[$KEY]);
+      - pattern: |
+          system($_POST[$KEY]);
+      - pattern: |
+          system($...PREFIX . $_GET[$KEY] . $...SUFFIX);
+      - pattern: |
+          system($...PREFIX . $_POST[$KEY] . $...SUFFIX);
+      - pattern: |
+          passthru($_GET[$KEY]);
+      - pattern: |
+          passthru($_POST[$KEY]);
+      - pattern: |
+          shell_exec($_GET[$KEY]);
+      - pattern: |
+          shell_exec($_POST[$KEY]);
+      - pattern: |
+          popen($_GET[$KEY], $MODE);
+      - pattern: |
+          popen($_POST[$KEY], $MODE);
+      - pattern: |
+          eval($_GET[$KEY]);
+      - pattern: |
+          eval($_POST[$KEY]);
+      - pattern: |
+          eval($...USER_INPUT);
+      - pattern: |
+          preg_replace($...PATTERN . "/e", $...REPLACEMENT, $...SUBJECT);
+    message: |
+      Remote Code Execution (RCE) vulnerability detected. User-controlled input is
+      passed directly to a command execution function (exec, system, passthru,
+      shell_exec, popen, eval) without sanitization. An attacker can execute arbitrary
+      operating system commands or PHP code on the server, leading to full system
+      compromise.
+    metadata:
+      vulnerability_type: Remote Code Execution (RCE)
+      cwe:
+        - CWE-78
+        - CWE-94
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: CRITICAL
+      remediation: |
+        Never pass user input directly to command execution functions. If shell commands
+        are necessary, use escapeshellarg() and escapeshellcmd() to sanitize input.
+        Prefer built-in PHP functions over shell commands. Use allowlists for permitted
+        commands or arguments. Never use eval() with user-controlled data.
+    severity: ERROR
+    languages:
+      - php

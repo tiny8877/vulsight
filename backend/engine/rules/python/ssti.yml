@@ -1,0 +1,62 @@
+rules:
+  - id: vulsight-python-ssti
+    pattern-either:
+      - pattern: |
+          Template($...USER_INPUT).render(...)
+      - pattern: |
+          Template($...USER_INPUT)
+      - pattern: |
+          $ENV.from_string($...USER_INPUT)
+      - pattern: |
+          jinja2.Template($...USER_INPUT)
+      - pattern: |
+          render_template_string($...USER_INPUT)
+      - pattern: |
+          render_template_string(request.args.get(...))
+      - pattern: |
+          render_template_string(request.form.get(...))
+      - pattern: |
+          render_template_string(request.args[$KEY])
+      - pattern: |
+          render_template_string(request.form[$KEY])
+      - patterns:
+          - pattern: |
+              $TEMPLATE = "..." + request.$ATTR.$PARAM + "..."
+              ...
+              render_template_string($TEMPLATE)
+      - patterns:
+          - pattern: |
+              $TEMPLATE = f"... {request.$ATTR.$PARAM} ..."
+              ...
+              render_template_string($TEMPLATE)
+      - patterns:
+          - pattern: |
+              $TEMPLATE = "...%s..." % request.$ATTR.$PARAM
+              ...
+              render_template_string($TEMPLATE)
+      - pattern: |
+          $ENV.from_string(request.$ATTR.$PARAM).render(...)
+    message: |
+      Server-Side Template Injection (SSTI) vulnerability detected. User-controlled
+      input is passed directly into a template engine (Jinja2, Mako, Django) for
+      rendering. An attacker can inject template directives such as {{ config }},
+      {{ ''.__class__.__mro__[1].__subclasses__() }}, or similar payloads to achieve
+      remote code execution, read sensitive files, or access application configuration.
+    metadata:
+      vulnerability_type: Server-Side Template Injection (SSTI)
+      cwe:
+        - CWE-1336
+        - CWE-94
+      owasp:
+        - A03:2021 - Injection
+      confidence: HIGH
+      impact: CRITICAL
+      remediation: |
+        Never construct templates from user input. Use render_template() with a file-based
+        template and pass user data as context variables:
+        render_template("page.html", name=user_input). If dynamic templates are necessary,
+        use a sandboxed environment (jinja2.sandbox.SandboxedEnvironment). Validate that
+        user input does not contain template syntax characters ({{ }}, {% %}).
+    severity: ERROR
+    languages:
+      - python
