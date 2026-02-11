@@ -36,7 +36,7 @@
 ### Option 1: Docker (Recommended)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/vulsight.git
+git clone https://github.com/tiny8877/vulsight.git
 cd vulsight
 
 # Set your API key (optional - needed for AI scanning)
@@ -52,7 +52,7 @@ open http://localhost:8000
 ### Option 2: Manual Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/vulsight.git
+git clone https://github.com/tiny8877/vulsight.git
 cd vulsight
 
 # Install dependencies
